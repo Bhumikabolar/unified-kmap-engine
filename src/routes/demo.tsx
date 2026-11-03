@@ -135,11 +135,24 @@ function recommend(field: FieldParameters, temperature: number, forecastRainfall
 
 type Medicine = { name: string; shop: string; url: string };
 
-const SAMPLE_DIAGNOSES = [
-  {
-    disease: "Early Blight (Alternaria solani)",
-    confidence: 94,
-    severity: "Moderate — 18% leaf area affected",
+type DiseaseKey = "early_blight" | "bacterial_leaf_blight" | "leaf_rust" | "other";
+
+type Diagnosis = {
+  disease: string;
+  severity: string;
+  confidence: number;
+  organic: string;
+  chemical: string;
+  prevention: string;
+  medicines: Medicine[];
+  healthy: boolean;
+  notes: string;
+  advice: string;
+  cropGuess: string;
+};
+
+const DISEASE_INFO: Record<DiseaseKey, Omit<Diagnosis, "healthy" | "notes" | "advice" | "cropGuess" | "disease" | "confidence" | "severity">> = {
+  early_blight: {
     organic: "Neem oil 3% spray every 7 days; remove and burn infected lower leaves.",
     chemical: "Mancozeb 75% WP @ 2 g/L, two sprays 10 days apart.",
     prevention: "Rotate with non-solanaceous crops; drip irrigate to keep foliage dry.",
@@ -156,10 +169,7 @@ const SAMPLE_DIAGNOSES = [
       },
     ] satisfies Medicine[],
   },
-  {
-    disease: "Bacterial Leaf Blight",
-    confidence: 91,
-    severity: "High — 34% leaf area affected",
+  bacterial_leaf_blight: {
     organic: "Pseudomonas fluorescens foliar spray; drain field for 2 days.",
     chemical: "Copper oxychloride @ 2.5 g/L with streptocycline.",
     prevention: "Use certified resistant seed; avoid excess nitrogen.",
@@ -176,10 +186,7 @@ const SAMPLE_DIAGNOSES = [
       },
     ] satisfies Medicine[],
   },
-  {
-    disease: "Leaf Rust (Puccinia spp.)",
-    confidence: 89,
-    severity: "Low — 7% leaf area affected",
+  leaf_rust: {
     organic: "Sulphur dust at first pustule appearance; widen row spacing.",
     chemical: "Propiconazole 25% EC @ 1 ml/L.",
     prevention: "Early sowing and resistant varieties reduce incidence.",
@@ -196,7 +203,24 @@ const SAMPLE_DIAGNOSES = [
       },
     ] satisfies Medicine[],
   },
-];
+  other: {
+    organic: "Remove and destroy visibly infected leaves; improve air flow and avoid overhead watering.",
+    chemical: "Start with a broad-spectrum option such as Copper oxychloride 50% WP and confirm with a local agro-dealer.",
+    prevention: "Inspect the field weekly, remove sick plants early and keep tools clean.",
+    medicines: [
+      {
+        name: "Copper oxychloride 50% WP (broad-spectrum)",
+        shop: "BigHaat",
+        url: "https://www.bighaat.com/search?q=copper+oxychloride",
+      },
+      {
+        name: "Neem oil 3% (organic alternative)",
+        shop: "Amazon India",
+        url: "https://www.amazon.in/s?k=neem+oil+pest+control+agriculture",
+      },
+    ] satisfies Medicine[],
+  },
+};
 
 type LocationInfo = {
   name: string;
