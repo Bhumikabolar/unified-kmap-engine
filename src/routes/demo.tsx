@@ -797,18 +797,79 @@ function DemoPage() {
                     {scanning && (
                       <p className="text-sm text-muted-foreground">Analysing leaf tissue…</p>
                     )}
-                    {diagnosis && (
+                    {analysisError && (
+                      <div className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                        <span>{analysisError}</span>
+                      </div>
+                    )}
+                    {diagnosis && diagnosis.healthy && (
                       <div className="space-y-4">
-                        <div>
-                          <p className="font-display text-xl font-bold">{diagnosis.disease}</p>
-                          <p className="text-sm text-muted-foreground">{diagnosis.severity}</p>
+                        <div className="flex items-start gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+                          <ShieldCheck className="mt-1 size-8 shrink-0 text-primary" />
+                          <div>
+                            <p className="font-display text-xl font-bold text-primary">
+                              No disease detected
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              This leaf looks healthy — no treatment or medicine is needed.
+                            </p>
+                          </div>
                         </div>
+                        {diagnosis.notes && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              What the scan saw
+                            </p>
+                            <p className="text-sm">{diagnosis.notes}</p>
+                          </div>
+                        )}
+                        {diagnosis.cropGuess && (
+                          <p className="text-sm text-muted-foreground">Crop: {diagnosis.cropGuess}</p>
+                        )}
                         <div>
                           <p className="text-xs text-muted-foreground">Confidence</p>
                           <Progress value={diagnosis.confidence} className="mt-2" />
                           <p className="mt-1 text-sm font-medium">{diagnosis.confidence}%</p>
                         </div>
-                         {[
+                        {diagnosis.advice && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Keep it healthy
+                            </p>
+                            <p className="text-sm">{diagnosis.advice}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {diagnosis && !diagnosis.healthy && (
+                      <div className="space-y-4">
+                        <div>
+                          <p className="font-display text-xl font-bold">{diagnosis.disease}</p>
+                          <p className="text-sm text-muted-foreground">{diagnosis.severity}</p>
+                        </div>
+                        {diagnosis.notes && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              What the scan saw
+                            </p>
+                            <p className="text-sm">{diagnosis.notes}</p>
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-xs text-muted-foreground">Confidence</p>
+                          <Progress value={diagnosis.confidence} className="mt-2" />
+                          <p className="mt-1 text-sm font-medium">{diagnosis.confidence}%</p>
+                        </div>
+                        {diagnosis.advice && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Act now
+                            </p>
+                            <p className="text-sm">{diagnosis.advice}</p>
+                          </div>
+                        )}
+                        {[
                           ["Organic treatment", diagnosis.organic],
                           ["Chemical treatment", diagnosis.chemical],
                           ["Prevention", diagnosis.prevention],
