@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Upload, Sparkles, MapPin, Loader2, Compass, CheckCircle2, RotateCcw, ExternalLink, ShoppingCart } from "lucide-react";
+import { Upload, Sparkles, MapPin, Loader2, Compass, CheckCircle2, RotateCcw, ExternalLink, ShoppingCart, Leaf, ShieldCheck, AlertTriangle } from "lucide-react";
+import { diagnoseLeaf } from "@/lib/diagnosis.functions";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -134,11 +135,24 @@ function recommend(field: FieldParameters, temperature: number, forecastRainfall
 
 type Medicine = { name: string; shop: string; url: string };
 
-const SAMPLE_DIAGNOSES = [
-  {
-    disease: "Early Blight (Alternaria solani)",
-    confidence: 94,
-    severity: "Moderate — 18% leaf area affected",
+type DiseaseKey = "early_blight" | "bacterial_leaf_blight" | "leaf_rust" | "other";
+
+type Diagnosis = {
+  disease: string;
+  severity: string;
+  confidence: number;
+  organic: string;
+  chemical: string;
+  prevention: string;
+  medicines: Medicine[];
+  healthy: boolean;
+  notes: string;
+  advice: string;
+  cropGuess: string;
+};
+
+const DISEASE_INFO: Record<DiseaseKey, Omit<Diagnosis, "healthy" | "notes" | "advice" | "cropGuess" | "disease" | "confidence" | "severity">> = {
+  early_blight: {
     organic: "Neem oil 3% spray every 7 days; remove and burn infected lower leaves.",
     chemical: "Mancozeb 75% WP @ 2 g/L, two sprays 10 days apart.",
     prevention: "Rotate with non-solanaceous crops; drip irrigate to keep foliage dry.",
@@ -155,10 +169,7 @@ const SAMPLE_DIAGNOSES = [
       },
     ] satisfies Medicine[],
   },
-  {
-    disease: "Bacterial Leaf Blight",
-    confidence: 91,
-    severity: "High — 34% leaf area affected",
+  bacterial_leaf_blight: {
     organic: "Pseudomonas fluorescens foliar spray; drain field for 2 days.",
     chemical: "Copper oxychloride @ 2.5 g/L with streptocycline.",
     prevention: "Use certified resistant seed; avoid excess nitrogen.",
@@ -175,10 +186,7 @@ const SAMPLE_DIAGNOSES = [
       },
     ] satisfies Medicine[],
   },
-  {
-    disease: "Leaf Rust (Puccinia spp.)",
-    confidence: 89,
-    severity: "Low — 7% leaf area affected",
+  leaf_rust: {
     organic: "Sulphur dust at first pustule appearance; widen row spacing.",
     chemical: "Propiconazole 25% EC @ 1 ml/L.",
     prevention: "Early sowing and resistant varieties reduce incidence.",
@@ -195,7 +203,24 @@ const SAMPLE_DIAGNOSES = [
       },
     ] satisfies Medicine[],
   },
-];
+  other: {
+    organic: "Remove and destroy visibly infected leaves; improve air flow and avoid overhead watering.",
+    chemical: "Start with a broad-spectrum option such as Copper oxychloride 50% WP and confirm with a local agro-dealer.",
+    prevention: "Inspect the field weekly, remove sick plants early and keep tools clean.",
+    medicines: [
+      {
+        name: "Copper oxychloride 50% WP (broad-spectrum)",
+        shop: "BigHaat",
+        url: "https://www.bighaat.com/search?q=copper+oxychloride",
+      },
+      {
+        name: "Neem oil 3% (organic alternative)",
+        shop: "Amazon India",
+        url: "https://www.amazon.in/s?k=neem+oil+pest+control+agriculture",
+      },
+    ] satisfies Medicine[],
+  },
+};
 
 type LocationInfo = {
   name: string;
@@ -294,7 +319,8 @@ function DemoPage() {
 
   const [preview, setPreview] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [diagnosis, setDiagnosis] = useState<(typeof SAMPLE_DIAGNOSES)[number] | null>(null);
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   function fetchLiveLocation() {
     setLocating(true);
@@ -372,12 +398,59 @@ function DemoPage() {
   function handleFile(file: File) {
     setPreview(URL.createObjectURL(file));
     setDiagnosis(null);
+    setAnalysisError(null);
     setScanning(true);
-    const pick = SAMPLE_DIAGNOSES[file.size % SAMPLE_DIAGNOSES.length] ?? SAMPLE_DIAGNOSES[0]!;
-    window.setTimeout(() => {
-      setDiagnosis(pick);
+
+    const reader = new FileReader();
+    reader.onerror = () => {
       setScanning(false);
-    }, 1400);
+      setAnalysisError("The photo could not be read. Please try uploading it again.");
+    };
+    reader.onload = () => {
+      void diagnoseLeaf({ data: { imageDataUrl: String(reader.result) } })
+        .then((result) => {
+          if (result.status === "healthy") {
+            setDiagnosis({
+              disease: result.diseaseName,
+              severity: result.severity || "No disease symptoms detected",
+              confidence: result.confidence,
+              organic: "",
+              chemical: "",
+              prevention: result.advice,
+              medicines: [],
+              healthy: true,
+              notes: result.notes,
+              advice: result.advice,
+              cropGuess: result.cropGuess,
+            });
+          } else {
+            const info = DISEASE_INFO[result.diseaseKey === "none" ? "other" : result.diseaseKey] ?? DISEASE_INFO.other;
+            setDiagnosis({
+              disease: result.diseaseName,
+              severity: result.severity,
+              confidence: result.confidence,
+              organic: info.organic,
+              chemical: info.chemical,
+              prevention: info.prevention,
+              medicines: info.medicines,
+              healthy: false,
+              notes: result.notes,
+              advice: result.advice,
+              cropGuess: result.cropGuess,
+            });
+          }
+          setScanning(false);
+        })
+        .catch((error: unknown) => {
+          setScanning(false);
+          setAnalysisError(
+            error instanceof Error && error.message
+              ? error.message
+              : "The analysis could not finish. Please upload the leaf photo again.",
+          );
+        });
+    };
+    reader.readAsDataURL(file);
   }
 
   return (
@@ -724,18 +797,79 @@ function DemoPage() {
                     {scanning && (
                       <p className="text-sm text-muted-foreground">Analysing leaf tissue…</p>
                     )}
-                    {diagnosis && (
+                    {analysisError && (
+                      <div className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                        <span>{analysisError}</span>
+                      </div>
+                    )}
+                    {diagnosis && diagnosis.healthy && (
                       <div className="space-y-4">
-                        <div>
-                          <p className="font-display text-xl font-bold">{diagnosis.disease}</p>
-                          <p className="text-sm text-muted-foreground">{diagnosis.severity}</p>
+                        <div className="flex items-start gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+                          <ShieldCheck className="mt-1 size-8 shrink-0 text-primary" />
+                          <div>
+                            <p className="font-display text-xl font-bold text-primary">
+                              No disease detected
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              This leaf looks healthy — no treatment or medicine is needed.
+                            </p>
+                          </div>
                         </div>
+                        {diagnosis.notes && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              What the scan saw
+                            </p>
+                            <p className="text-sm">{diagnosis.notes}</p>
+                          </div>
+                        )}
+                        {diagnosis.cropGuess && (
+                          <p className="text-sm text-muted-foreground">Crop: {diagnosis.cropGuess}</p>
+                        )}
                         <div>
                           <p className="text-xs text-muted-foreground">Confidence</p>
                           <Progress value={diagnosis.confidence} className="mt-2" />
                           <p className="mt-1 text-sm font-medium">{diagnosis.confidence}%</p>
                         </div>
-                         {[
+                        {diagnosis.advice && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Keep it healthy
+                            </p>
+                            <p className="text-sm">{diagnosis.advice}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {diagnosis && !diagnosis.healthy && (
+                      <div className="space-y-4">
+                        <div>
+                          <p className="font-display text-xl font-bold">{diagnosis.disease}</p>
+                          <p className="text-sm text-muted-foreground">{diagnosis.severity}</p>
+                        </div>
+                        {diagnosis.notes && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              What the scan saw
+                            </p>
+                            <p className="text-sm">{diagnosis.notes}</p>
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-xs text-muted-foreground">Confidence</p>
+                          <Progress value={diagnosis.confidence} className="mt-2" />
+                          <p className="mt-1 text-sm font-medium">{diagnosis.confidence}%</p>
+                        </div>
+                        {diagnosis.advice && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Act now
+                            </p>
+                            <p className="text-sm">{diagnosis.advice}</p>
+                          </div>
+                        )}
+                        {[
                           ["Organic treatment", diagnosis.organic],
                           ["Chemical treatment", diagnosis.chemical],
                           ["Prevention", diagnosis.prevention],
