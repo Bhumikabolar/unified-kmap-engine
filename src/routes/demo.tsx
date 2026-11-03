@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Upload, Sparkles, MapPin, Loader2, Compass, CheckCircle2, RotateCcw, ExternalLink, ShoppingCart } from "lucide-react";
+import { Upload, Sparkles, MapPin, Loader2, Compass, CheckCircle2, RotateCcw, ExternalLink, ShoppingCart, Leaf, ShieldCheck, AlertTriangle } from "lucide-react";
+import { diagnoseLeaf } from "@/lib/diagnosis.functions";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
