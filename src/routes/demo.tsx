@@ -319,7 +319,8 @@ function DemoPage() {
 
   const [preview, setPreview] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [diagnosis, setDiagnosis] = useState<(typeof SAMPLE_DIAGNOSES)[number] | null>(null);
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   function fetchLiveLocation() {
     setLocating(true);
@@ -397,12 +398,59 @@ function DemoPage() {
   function handleFile(file: File) {
     setPreview(URL.createObjectURL(file));
     setDiagnosis(null);
+    setAnalysisError(null);
     setScanning(true);
-    const pick = SAMPLE_DIAGNOSES[file.size % SAMPLE_DIAGNOSES.length] ?? SAMPLE_DIAGNOSES[0]!;
-    window.setTimeout(() => {
-      setDiagnosis(pick);
+
+    const reader = new FileReader();
+    reader.onerror = () => {
       setScanning(false);
-    }, 1400);
+      setAnalysisError("The photo could not be read. Please try uploading it again.");
+    };
+    reader.onload = () => {
+      void diagnoseLeaf({ data: { imageDataUrl: String(reader.result) } })
+        .then((result) => {
+          if (result.status === "healthy") {
+            setDiagnosis({
+              disease: result.diseaseName,
+              severity: result.severity || "No disease symptoms detected",
+              confidence: result.confidence,
+              organic: "",
+              chemical: "",
+              prevention: result.advice,
+              medicines: [],
+              healthy: true,
+              notes: result.notes,
+              advice: result.advice,
+              cropGuess: result.cropGuess,
+            });
+          } else {
+            const info = DISEASE_INFO[result.diseaseKey === "none" ? "other" : result.diseaseKey] ?? DISEASE_INFO.other;
+            setDiagnosis({
+              disease: result.diseaseName,
+              severity: result.severity,
+              confidence: result.confidence,
+              organic: info.organic,
+              chemical: info.chemical,
+              prevention: info.prevention,
+              medicines: info.medicines,
+              healthy: false,
+              notes: result.notes,
+              advice: result.advice,
+              cropGuess: result.cropGuess,
+            });
+          }
+          setScanning(false);
+        })
+        .catch((error: unknown) => {
+          setScanning(false);
+          setAnalysisError(
+            error instanceof Error && error.message
+              ? error.message
+              : "The analysis could not finish. Please upload the leaf photo again.",
+          );
+        });
+    };
+    reader.readAsDataURL(file);
   }
 
   return (
