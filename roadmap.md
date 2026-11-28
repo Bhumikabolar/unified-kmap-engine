@@ -1,0 +1,4 @@
+- [ ] Replace generic map crop ranking with evidence-based, location-aware crop scoring.
+- [ ] Prevent regional fallback soil estimates from being treated as point measurements; show uncertainty.
+- [ ] Add regression checks for local priority crops, land/soil mismatches, and changing point inputs.
+- [ ] Verify map results, preview build, and all crop recommendation entry points.
